@@ -1,0 +1,67 @@
+# Playwright UI + API tests for Stats Portal.
+#
+# Runs on every push to main, on every pull request into main, and when you
+# press "Run workflow" in the Actions tab. If any test fails, `mvn test` exits
+# with an error, so the run fails (red X on the commit or pull request) and
+# GitHub emails you.
+#
+# Login details come from repository secrets APP_USER and APP_PASSWORD
+# (Settings > Secrets and variables > Actions). They are never stored in this repo.
+
+name: Playwright tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write          # lets the test report show each test's result on the commit / PR
+
+jobs:
+  tests:
+    name: UI and API tests
+    runs-on: ubuntu-latest
+    container:
+      # Official image with Java, Maven and browsers preinstalled.
+      # Keep this tag in step with playwright.version in pom.xml.
+      image: mcr.microsoft.com/playwright/java:v1.65.1-noble
+    env:
+      APP_USER: ${{ secrets.APP_USER }}
+      APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@v6
+        with:
+          path: .m2/repository
+          key: maven-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-
+
+      - name: Run tests
+        run: mvn --batch-mode --errors --no-transfer-progress -Dmaven.repo.local="$GITHUB_WORKSPACE/.m2/repository" test
+
+      - name: Publish test report
+        uses: mikepenz/action-junit-report@v6
+        if: success() || failure()     # run even when tests failed
+        with:
+          report_paths: target/surefire-reports/TEST-*.xml
+          detailed_summary: true
+          include_passed: true
+
+      - name: Upload reports and traces
+        uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: test-results
+          path: |
+            target/surefire-reports/
+            target/traces/
+          retention-days: 14
+          if-no-files-found: ignore
