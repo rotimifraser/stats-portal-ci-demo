@@ -1,0 +1,14 @@
+# Secrets: real login details live here locally, never in Git
+.env
+
+# Build output, test reports, traces
+target/
+
+# Maven cache used by the GitHub Actions workflow
+.m2/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.DS_Store
